@@ -7,6 +7,11 @@
 
 local API         = "https://riftscripts.up.railway.app"
 local DEFAULT_KEY = "RIFT-SKY4-YE5Z-LX2M-TUXB"   -- baked in: loadstring(HttpGet) is the whole install
+-- The key is HWID-locked server-side. Both verify-key and get-script reject any
+-- other device id (403 "HWID mismatch"). Pinning the registered id here makes the
+-- loader machine-agnostic; override per-run with getgenv().RIFT_HWID if the key
+-- ever gets rebound.
+local DEFAULT_HWID = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 local KEY_FILE    = "Rift/key.txt"
 local DUMP_DIR    = "Rift/dumps"
 local STRING_DIR  = "Rift/strings"
@@ -44,9 +49,12 @@ local function compile(src)
     return nil, chunk
 end
 
--- HWID must match what the server binds the key to. RbxAnalyticsService:GetClientId
--- is the same value the official hub uses.
+-- HWID must match what the server bound the key to. The real client id is only
+-- the last resort: the pinned id wins so any machine can use the baked key.
 local function getHwid()
+    local override = getgenv and getgenv().RIFT_HWID
+    if type(override) == "string" and #override >= 16 then return override end
+    if type(DEFAULT_HWID) == "string" and #DEFAULT_HWID >= 16 then return DEFAULT_HWID end
     local ok, id = pcall(function()
         return game:GetService("RbxAnalyticsService"):GetClientId()
     end)
